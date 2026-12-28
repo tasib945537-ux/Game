@@ -6,6 +6,7 @@ extends CharacterBody3D
 var gravity := 18.0
 var camera: Camera3D
 var body_mesh: MeshInstance3D
+var skin_material: StandardMaterial3D
 var game: Node
 
 func _ready() -> void:
@@ -22,10 +23,10 @@ func _ready() -> void:
     capsule_mesh.radius = 0.48
     capsule_mesh.height = 1.9
     body_mesh.mesh = capsule_mesh
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = Color(0.22, 0.48, 0.88)
-    mat.roughness = 0.65
-    body_mesh.material_override = mat
+    skin_material = StandardMaterial3D.new()
+    skin_material.albedo_color = Color(0.22, 0.48, 0.88)
+    skin_material.roughness = 0.65
+    body_mesh.material_override = skin_material
     add_child(body_mesh)
     if not camera:
         camera = Camera3D.new()
@@ -69,3 +70,7 @@ func _physics_process(delta: float) -> void:
     move_and_slide()
     if direction.length() > 0.1:
         body_mesh.rotation.y = lerp_angle(body_mesh.rotation.y, atan2(-direction.x, -direction.z), delta * 10.0)
+
+func set_skin_color(color: Color) -> void:
+    if skin_material:
+        skin_material.albedo_color = color
