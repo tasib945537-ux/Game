@@ -139,10 +139,15 @@ func _build_player() -> void:
     player.set("camera", camera)
 
 func _build_npcs() -> void:
+    _spawn_npc("Mira", Vector3(3, 0, -9))
+    _spawn_npc("Rowan", Vector3(-6, 0, -11))
+    _spawn_npc("Elio", Vector3(7, 0, -20))
+
+func _spawn_npc(npc_name: String, spawn_position: Vector3) -> void:
     var npc := CharacterBody3D.new()
-    npc.name = "Mira"
+    npc.name = npc_name
     npc.set_script(NPC_SCRIPT)
-    npc.position = Vector3(3, 1, -9)
+    npc.position = spawn_position
     add_child(npc)
 
 func _spawn_enemies() -> void:
@@ -224,13 +229,26 @@ func _player_attack() -> void:
     dialogue_label.text = "No enemy close enough. Move nearer!"
 
 func _interact() -> void:
-    var mira := get_node_or_null("Mira")
-    if mira and player.global_position.distance_to(mira.global_position) < 5.0:
-        quest_done = true
-        quest_label.text = "QUEST: Defeat 3 Forest Slimes (%d/3)" % _defeated_count()
-        dialogue_label.text = "Mira: The forest slimes are troubling our village. Please protect the path!"
+    var nearest_npc: Node3D
+    var nearest_distance := 5.0
+    for npc_name in ["Mira", "Rowan", "Elio"]:
+        var npc := get_node_or_null(npc_name) as Node3D
+        if npc:
+            var distance := player.global_position.distance_to(npc.global_position)
+            if distance < nearest_distance:
+                nearest_distance = distance
+                nearest_npc = npc
+    if nearest_npc:
+        if nearest_npc.name == "Mira":
+            quest_done = true
+            quest_label.text = "QUEST: Defeat 3 Forest Slimes (%d/3)" % _defeated_count()
+            dialogue_label.text = "Mira: The forest slimes are troubling our village. Please protect the path!"
+        elif nearest_npc.name == "Rowan":
+            dialogue_label.text = "Rowan: The old road leads to the Whispering Woods. Stay alert, adventurer."
+        else:
+            dialogue_label.text = "Elio: I trade herbs and supplies. Bring me something from the forest!"
         return
-    dialogue_label.text = "Move closer to Mira to talk."
+    dialogue_label.text = "Move closer to a villager to talk."
 
 func _defeated_count() -> int:
     var count := 0
