@@ -192,7 +192,7 @@ func _build_ui() -> void:
     right.button_down.connect(func(): mobile_move.x = 1)
     right.button_up.connect(func(): mobile_move.x = 0)
 
-func _make_button(parent: Control, label: String, offset: Vector2, size: Vector2, anchor: Vector2) -> Button:
+func _make_button(parent: Node, label: String, offset: Vector2, size: Vector2, anchor: Vector2) -> Button:
     var button := Button.new()
     button.text = label
     button.custom_minimum_size = size
