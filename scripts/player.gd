@@ -10,6 +10,7 @@ var game: Node
 
 func _ready() -> void:
     game = get_parent()
+    _setup_input()
     var collision := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
     capsule.radius = 0.48
@@ -32,6 +33,21 @@ func _ready() -> void:
         camera.rotation_degrees.x = -20
         camera.current = true
         add_child(camera)
+
+func _setup_input() -> void:
+    var bindings := {
+        "move_forward": KEY_W,
+        "move_back": KEY_S,
+        "move_left": KEY_A,
+        "move_right": KEY_D,
+        "jump": KEY_SPACE
+    }
+    for action in bindings:
+        if not InputMap.has_action(action):
+            InputMap.add_action(action)
+        var event := InputEventKey.new()
+        event.physical_keycode = bindings[action]
+        InputMap.action_add_event(action, event)
 
 func _physics_process(delta: float) -> void:
     var input_dir := Vector2(
