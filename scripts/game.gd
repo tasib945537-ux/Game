@@ -19,6 +19,9 @@ var attack_requested := false
 var interact_requested := false
 var world_time := 0.0
 var day_light: DirectionalLight3D
+var selected_skin := 0
+var skin_colors: Array[Color] = [Color(0.22, 0.48, 0.88), Color(0.78, 0.24, 0.30), Color(0.20, 0.62, 0.42), Color(0.62, 0.36, 0.82), Color(0.88, 0.62, 0.20)]
+var skin_names := ["Azure", "Crimson", "Forest", "Mystic", "Golden"]
 
 func _ready() -> void:
     _build_world()
@@ -46,12 +49,23 @@ func _build_world() -> void:
     var env := WorldEnvironment.new()
     var environment := Environment.new()
     environment.background_mode = Environment.BG_SKY
-    environment.sky = Sky.new()
+    var sky := Sky.new()
+    var sky_material := ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color(0.10, 0.24, 0.48)
+    sky_material.sky_horizon_color = Color(0.62, 0.78, 0.92)
+    sky_material.ground_bottom_color = Color(0.12, 0.16, 0.20)
+    sky_material.ground_horizon_color = Color(0.42, 0.48, 0.40)
+    sky_material.sun_angle_max = 18.0
+    sky_material.sun_curve = 0.12
+    sky_material.energy_multiplier = 1.0
+    sky.sky_material = sky_material
+    environment.sky = sky
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color = Color(0.55, 0.65, 0.82)
     environment.ambient_light_energy = 0.7
     env.environment = environment
     add_child(env)
+    _build_clouds()
 
     day_light = DirectionalLight3D.new()
     day_light.rotation_degrees = Vector3(-35, -25, 0)
@@ -182,6 +196,8 @@ func _build_ui() -> void:
 
     var attack := _make_button(layer, "ATTACK", Vector2(-145, -115), Vector2(120, 58), Vector2(1, 1))
     attack.pressed.connect(func(): attack_requested = true)
+    var skin := _make_button(layer, "SKIN: AZURE", Vector2(16, 132), Vector2(150, 46), Vector2(0, 0))
+    skin.pressed.connect(_cycle_skin.bind(skin))
     var interact := _make_button(layer, "TALK / USE", Vector2(-285, -185), Vector2(130, 54), Vector2(1, 1))
     interact.pressed.connect(func(): interact_requested = true)
     var up := _make_button(layer, "▲", Vector2(35, -190), Vector2(58, 58), Vector2(0, 1))
@@ -260,3 +276,29 @@ func _defeated_count() -> int:
 func _refresh_hud() -> void:
     if status_label:
         status_label.text = "AETHERIA  |  Lv.%d   HP %d   XP %d   Gold %d" % [level, hp, xp, gold]
+
+func _cycle_skin(button: Button) -> void:
+    selected_skin = (selected_skin + 1) % skin_colors.size()
+    if player and player.has_method("set_skin_color"):
+        player.set_skin_color(skin_colors[selected_skin])
+    button.text = "SKIN: " + skin_names[selected_skin].to_upper()
+    dialogue_label.text = "Outfit changed: " + skin_names[selected_skin] + " style."
+
+func _build_clouds() -> void:
+    var cloud_mat := StandardMaterial3D.new()
+    cloud_mat.albedo_color = Color(0.88, 0.93, 1.0, 0.88)
+    cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    cloud_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    for i in range(7):
+        var cloud := Node3D.new()
+        cloud.position = Vector3(-42.0 + float(i) * 14.0, 23.0 + float(i % 3) * 2.0, -34.0 + float((i * 7) % 60))
+        add_child(cloud)
+        for j in range(3):
+            var puff := MeshInstance3D.new()
+            var sphere := SphereMesh.new()
+            sphere.radius = 2.2 if j == 1 else 1.7
+            sphere.height = sphere.radius * 1.25
+            puff.mesh = sphere
+            puff.position = Vector3(float(j - 1) * 1.8, 0.0 if j == 1 else 0.35, 0)
+            puff.material_override = cloud_mat
+            cloud.add_child(puff)
