@@ -31,6 +31,7 @@ func _make_collision() -> void:
 func _build_character() -> void:
     model_root = Node3D.new()
     model_root.name = "LowPolyCharacter"
+    model_root.position.y = -1.0
     add_child(model_root)
 
     var cloth := Color(0.08, 0.48, 0.52)
