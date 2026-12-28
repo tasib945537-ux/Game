@@ -63,6 +63,16 @@ func _build_world() -> void:
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color = Color(0.55, 0.65, 0.82)
     environment.ambient_light_energy = 0.7
+    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    environment.tonemap_exposure = 1.0
+    environment.tonemap_white = 1.15
+    environment.fog_enabled = true
+    environment.fog_light_color = Color(0.58, 0.70, 0.82)
+    environment.fog_density = 0.0018
+    environment.fog_sun_scatter = 0.18
+    environment.glow_enabled = true
+    environment.glow_intensity = 0.35
+    environment.glow_strength = 0.55
     env.environment = environment
     add_child(env)
     _build_clouds()
@@ -71,9 +81,12 @@ func _build_world() -> void:
     day_light.rotation_degrees = Vector3(-35, -25, 0)
     day_light.light_energy = 1.2
     day_light.shadow_enabled = true
+    day_light.shadow_blur = 1.2
     add_child(day_light)
 
-    _make_box("Grassland", Vector3(0, -0.6, 0), Vector3(90, 1, 90), Color(0.18, 0.38, 0.22))
+    var ground := _make_box("Grassland", Vector3(0, -0.6, 0), Vector3(90, 1, 90), Color(0.18, 0.38, 0.22))
+    ground.material_override = _make_terrain_material()
+    _build_water()
     _make_box("StonePath", Vector3(0, -0.04, 4), Vector3(5, 0.12, 42), Color(0.42, 0.39, 0.34))
     _make_box("VillageSquare", Vector3(0, 0.0, -10), Vector3(22, 0.15, 14), Color(0.48, 0.44, 0.37))
     for i in range(24):
@@ -136,7 +149,8 @@ func _make_house(pos: Vector3, color: Color) -> void:
 func _material(color: Color) -> StandardMaterial3D:
     var mat := StandardMaterial3D.new()
     mat.albedo_color = color
-    mat.roughness = 0.92
+    mat.roughness = 0.82
+    mat.metallic = 0.0
     return mat
 
 func _build_player() -> void:
@@ -283,6 +297,67 @@ func _cycle_skin(button: Button) -> void:
         player.set_skin_color(skin_colors[selected_skin])
     button.text = "SKIN: " + skin_names[selected_skin].to_upper()
     dialogue_label.text = "Outfit changed: " + skin_names[selected_skin] + " style."
+
+
+func _make_terrain_material() -> ShaderMaterial:
+    var shader := Shader.new()
+    shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform vec3 grass_a : source_color = vec3(0.10, 0.25, 0.12);
+uniform vec3 grass_b : source_color = vec3(0.24, 0.42, 0.19);
+uniform float noise_scale = 0.16;
+float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void fragment() {
+    float n = noise(UV * 90.0 * noise_scale) * 0.65 + noise(UV * 210.0) * 0.35;
+    ALBEDO = mix(grass_a, grass_b, smoothstep(0.25, 0.8, n));
+    ROUGHNESS = 0.94;
+}
+"""
+    var material := ShaderMaterial.new()
+    material.shader = shader
+    return material
+
+func _build_water() -> void:
+    var water := MeshInstance3D.new()
+    water.name = "WhisperingPond"
+    var plane := PlaneMesh.new()
+    plane.size = Vector2(26.0, 18.0)
+    water.mesh = plane
+    water.position = Vector3(24.0, -0.02, -13.0)
+    var shader := Shader.new()
+    shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back;
+uniform vec4 water_color : source_color = vec4(0.055, 0.28, 0.38, 0.88);
+uniform float wave_speed = 0.55;
+uniform float wave_scale = 5.0;
+void vertex() {
+    float wave = sin(VERTEX.x * wave_scale + TIME * wave_speed) * 0.035;
+    wave += cos(VERTEX.z * (wave_scale * 0.7) + TIME * (wave_speed * 0.8)) * 0.025;
+    VERTEX.y += wave;
+}
+void fragment() {
+    float ripple = sin(UV.x * 38.0 + TIME) * cos(UV.y * 31.0 - TIME * 0.7);
+    ALBEDO = water_color.rgb + vec3(0.015) * ripple;
+    ROUGHNESS = 0.16;
+    METALLIC = 0.18;
+    ALPHA = water_color.a;
+}
+"""
+    var material := ShaderMaterial.new()
+    material.shader = shader
+    water.material_override = material
+    add_child(water)
 
 func _build_clouds() -> void:
     var cloud_mat := StandardMaterial3D.new()
